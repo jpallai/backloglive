@@ -1,0 +1,1745 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ICE Backlog</title>
+  <style>
+    :root{
+      /* Theme tokens (LIGHT default) */
+      --page-bg:#F5F5F5;
+      --surface:#FFFFFF;
+      --surface-2:#EFEFEF;
+      --text:#111111;
+      --muted: rgba(0,0,0,.68);
+      --border-strong: rgba(0,0,0,.92);
+      --border: rgba(0,0,0,.22);
+      --hover: rgba(0,0,0,.04);
+
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+
+    html[data-theme="dark"]{
+      /* Dark rebrand background like the Rugiet rebrand reference */
+      --page-bg:
+        radial-gradient(1200px 900px at 75% 30%, rgba(255,255,255,.10), transparent 55%),
+        radial-gradient(900px 650px at 85% 12%, rgba(120,170,255,.10), transparent 60%),
+        radial-gradient(900px 700px at 70% 80%, rgba(255,255,255,.06), transparent 65%),
+        linear-gradient(180deg, #050403 0%, #0A0705 48%, #050403 100%);
+
+      --surface:#000000;
+      --surface-2:#111111;
+      --text:#FFFFFF;
+      --muted: rgba(255,255,255,.72);
+      --border-strong: rgba(255,255,255,.90);
+      --border: rgba(255,255,255,.22);
+      --hover: rgba(255,255,255,.05);
+    }
+
+    *{box-sizing:border-box}
+
+    html,body{
+      margin:0;
+      color:var(--text);
+      font-family:var(--sans);
+      background: var(--page-bg);
+      overflow:hidden;
+    }
+
+    /* Rebrand-style highlight blob (dark mode only) */
+    .blob{
+      display:none;
+      position:fixed;
+      right:-170px;
+      top:-140px;
+      width: 1200px;
+      height: 900px;
+      background:
+        radial-gradient(closest-side at 42% 45%, rgba(255,255,255,.55), rgba(255,255,255,.08) 70%, transparent 100%),
+        radial-gradient(closest-side at 62% 40%, rgba(120,170,255,.14), transparent 70%),
+        radial-gradient(closest-side at 60% 65%, rgba(255,255,255,.10), transparent 75%);
+      border-radius: 60% 40% 55% 45% / 55% 45% 55% 45%;
+      transform: rotate(-10deg);
+      opacity:.9;
+      pointer-events:none;
+      filter: blur(1px);
+      z-index:0;
+    }
+    html[data-theme="dark"] .blob{ display:block; }
+
+    /* Ensure the app sits above the blob */
+    .globalbar, .app{ position: relative; z-index: 1; }
+
+    /* Top global bar */
+    .globalbar{
+      position:sticky;
+      top:0;
+      z-index:10;
+      height:64px;
+      display:flex;
+      align-items:center;
+      gap: 14px;
+      padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 2px solid var(--border-strong);
+    }
+    .globalbar .title{
+      font-family: var(--sans);
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .spacer{flex:1}
+
+    /* Theme toggle */
+    .mode{
+      display:inline-flex;
+      align-items:center;
+      gap: 10px;
+      border: 2px solid var(--border-strong);
+      background: #000;
+      color: #fff;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      border-radius: 0;
+      cursor:pointer;
+      user-select:none;
+    }
+    .mode-dot{ width: 10px; height: 10px; background: #fff; display:inline-block; }
+
+    /* Layout */
+    .app{height: calc(100vh - 64px); display:grid; grid-template-columns: 1fr;}
+    .rail{display:none;}
+    .main{height:100%; padding: 14px 18px 18px; display:flex; flex-direction:column; gap: 14px;}
+
+    /* Tabs row */
+    .topbar{display:flex; align-items:center; gap: 10px; padding: 0; flex-wrap:wrap;}
+
+    .tab{
+      border: 2px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 18px;
+      padding: 10px 14px;
+      border-radius: 0;
+      cursor:pointer;
+      transition: background .12s ease, border-color .12s ease, color .12s ease;
+      white-space:nowrap;
+    }
+    .tab:hover{ border-color: rgba(0,0,0,.35); }
+    html[data-theme="dark"] .tab:hover{ border-color: rgba(255,255,255,.35); }
+
+    /* Active tab */
+    .tab.active{
+      border-color: var(--border-strong);
+      background: #000;
+      color: #fff;
+    }
+
+    .badge{
+      font-family: var(--sans);
+      font-size: 14px;
+      padding: 10px 12px;
+      border: 2px solid var(--border-strong);
+      background: transparent;
+      color: var(--text);
+      border-radius: 0;
+      white-space:nowrap;
+    }
+
+    /* Panels */
+    .panel{
+      background: var(--surface);
+      border: 2px solid var(--border-strong);
+      border-radius: 0;
+      overflow:hidden;
+    }
+
+    .goals{
+      padding: 14px 14px;
+      border-bottom: 2px solid var(--border-strong);
+      background: var(--surface);
+    }
+    .goals h3{
+      margin: 0 0 8px;
+      font-size: 12px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .goals ul{
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .goals li{ margin: 4px 0; }
+
+    .panel-head{
+      display:flex;
+      gap: 12px;
+      align-items:center;
+      padding: 14px 14px;
+      border-bottom: 2px solid var(--border-strong);
+      background: var(--surface);
+      flex-wrap:wrap;
+    }
+
+    .input{
+      width: min(560px, 100%);
+      border: 2px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 12px 12px;
+      border-radius: 0;
+      outline:none;
+      font-size: 14px;
+    }
+    .input::placeholder{ color: rgba(0,0,0,.45); }
+    html[data-theme="dark"] .input::placeholder{ color: rgba(255,255,255,.45); }
+
+    .btn{
+      border: 2px solid var(--border-strong);
+      background: #000;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 0;
+      cursor:pointer;
+      font-size: 14px;
+      font-weight: 800;
+      white-space:nowrap;
+      transition: opacity .12s ease;
+    }
+    .btn:hover{ opacity:.88; }
+
+    /* Table */
+    .table-wrap{overflow:auto; max-height: calc(100vh - 175px); padding-bottom: 220px;}
+    table{width:100%; border-collapse:separate; border-spacing:0; min-width: 1150px;}
+
+    thead th{
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      text-align:left;
+      padding: 14px 12px;
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--surface-2);
+      border-bottom: 2px solid var(--border-strong);
+      cursor:pointer;
+      white-space:nowrap;
+      user-select:none;
+    }
+
+    tbody td{
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      font-size: 14px;
+      color: var(--text);
+    }
+    tbody tr:hover td{ background: var(--hover); }
+
+    .focus{font-weight: 800;}
+
+    .cell-text, .cell-num{
+      width: 100%;
+      border: 2px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 10px 10px;
+      border-radius: 0;
+      outline:none;
+      font-size: 14px;
+    }
+    .cell-text{min-width: 420px; min-height: 56px; line-height: 1.4; white-space: pre-wrap;}
+    .cell-num{min-width: 64px; max-width: 72px; text-align: center;}
+
+    /* ICE input conditional backgrounds */
+    .cell-num.ice-high{ background: rgba(95,179,74,.22); }
+    .cell-num.ice-mid{ background: rgba(227,207,87,.28); }
+    .cell-num.ice-low{ background: rgba(244,166,58,.28); }
+
+    /* Dark mode: use the *same resulting* light-mode colors */
+    html[data-theme="dark"] .cell-num.ice-high{ background: #DCEED7; }
+    html[data-theme="dark"] .cell-num.ice-mid{ background: #F7F2D0; }
+    html[data-theme="dark"] .cell-num.ice-low{ background: #FCE6C8; }
+
+    /* Ensure readable text on the tinted backgrounds */
+    .cell-num.ice-high,
+    .cell-num.ice-mid,
+    .cell-num.ice-low{
+      color: #111;
+      caret-color: #111;
+    }
+
+    /* Score chip: bold, centered, fills container */
+    .score{
+      display:flex;
+      width: 100%;
+      justify-content:center;
+      align-items:center;
+      text-align:center;
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: .03em;
+      border: 1px solid rgba(0,0,0,.15);
+      background: rgba(0,0,0,.08);
+      color: rgba(0,0,0,.80);
+    }
+    html[data-theme="dark"] .score{
+      border-color: rgba(255,255,255,.22);
+      background: rgba(255,255,255,.14);
+      color: rgba(255,255,255,.92);
+    }
+
+    /* Score buckets */
+    .score.high{ background: #5FB34A; color:#000; border-color: rgba(0,0,0,.15); }
+    .score.medium{ background: #E3CF57; color:#000; border-color: rgba(0,0,0,.15); }
+    .score.low{ background: #F4A63A; color:#000; border-color: rgba(0,0,0,.15); }
+
+    /* Dark theme fix: make bucket colors win over html[data-theme="dark"] .score */
+    html[data-theme="dark"] .score.high{ background: #5FB34A; color:#000; border-color: rgba(0,0,0,.15); }
+    html[data-theme="dark"] .score.medium{ background: #E3CF57; color:#000; border-color: rgba(0,0,0,.15); }
+    html[data-theme="dark"] .score.low{ background: #F4A63A; color:#000; border-color: rgba(0,0,0,.15); }
+
+    /* Scoring criteria page */
+    .criteria{ padding: 22px 18px 160px; }
+    .criteria h2{ margin: 0 0 10px; font-size: 22px; letter-spacing: .01em; text-transform: none; color: var(--text); }
+    .criteria p{ margin: 0 0 16px; color: var(--muted); line-height: 1.45; max-width: 980px; }
+    .criteria-grid{ display:grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 18px; margin-top: 18px; }
+    .criteria-card{ border: 2px solid var(--border-strong); background: var(--surface); padding: 16px; }
+    .criteria-card h3{ margin: 0 0 10px; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-family: var(--mono); }
+    .criteria-card ul{ margin:0; padding-left: 18px; color: var(--text); line-height: 1.6; }
+    .criteria-card li{ margin: 4px 0; }
+
+    @media (max-width: 920px){ .criteria-grid{ grid-template-columns: 1fr; } }
+    @media (max-width: 860px){
+      .tab{font-size: 16px; padding: 9px 10px;}
+      .main{padding: 14px 14px 18px}
+      table{min-width: 1050px}
+    }
+
+    /* -------------------------
+       Access Gate (cover page)
+       ------------------------- */
+    .gate{
+      position: fixed;
+      inset: 0;
+      background: #000;
+      display: none;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      overflow: hidden;
+    }
+
+    /* ticker layer (password screen) */
+    .gate-ticker{
+      position:absolute;
+      inset:0;
+      overflow:hidden;
+      opacity:.16;
+      pointer-events:none;
+      transform: rotate(-12deg) scale(1.12);
+      transform-origin: center;
+      filter: contrast(1.05);
+      will-change: transform, filter;
+    }
+
+    .ticker-row{
+      position:absolute;
+      left:-18%;
+      right:-18%;
+      display:flex;
+      gap: 46px;
+      white-space:nowrap;
+      font-family: var(--mono);
+      font-size: clamp(40px, 7vw, 86px);
+      font-weight: 900;
+      letter-spacing: .26em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.92);
+      animation: tickerMove var(--dur, 24s) linear infinite;
+      animation-delay: var(--delay, 0s);
+      will-change: transform;
+    }
+    .ticker-row.reverse{ animation-direction: reverse; }
+
+    @keyframes tickerMove{
+      from{ transform: translateX(0); }
+      to{ transform: translateX(-50%); }
+    }
+
+    .gate-scrim{
+      position:absolute;
+      inset:0;
+      background:
+        radial-gradient(900px 620px at 50% 45%, rgba(255,255,255,.10), transparent 62%),
+        radial-gradient(1200px 800px at 70% 30%, rgba(255,255,255,.06), transparent 60%),
+        rgba(0,0,0,.78);
+      pointer-events:none;
+    }
+
+    /* micro-glitch (every ~8s) */
+    @keyframes gateGlitch{
+      0%{ transform: rotate(-12deg) scale(1.12) translate(0,0); filter: contrast(1.05); }
+      20%{ transform: rotate(-12deg) scale(1.12) translate(10px,-6px); filter: contrast(1.25) saturate(1.2); }
+      40%{ transform: rotate(-12deg) scale(1.12) translate(-14px,8px); filter: contrast(1.45) saturate(1.35); }
+      60%{ transform: rotate(-12deg) scale(1.12) translate(8px,2px); filter: contrast(1.2) saturate(1.2); }
+      100%{ transform: rotate(-12deg) scale(1.12) translate(0,0); filter: contrast(1.05); }
+    }
+
+    .gate.glitch .gate-ticker{ animation: gateGlitch 280ms steps(2,end) 1; }
+    .gate.glitch .ticker-row{ text-shadow: 2px 0 rgba(255,0,0,.35), -2px 0 rgba(0,180,255,.35); }
+
+    body.locked .gate{ display:flex; }
+    body.locked .globalbar,
+    body.locked .app{ display:none; }
+
+    .gate-inner{
+      width: min(560px, 100%);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap: 22px;
+    }
+
+    .gate-logo{
+      font-family: var(--mono);
+      letter-spacing: .22em;
+      font-size: 34px;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #fff;
+      user-select:none;
+    }
+
+    .gate-box{
+      width: 100%;
+      border: 2px solid rgba(255,255,255,.9);
+      padding: 16px;
+    }
+
+    .gate-title{
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.75);
+      margin-bottom: 10px;
+    }
+
+    .gate-row{
+      display:flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .gate-input{
+      flex: 1;
+      border: 2px solid rgba(255,255,255,.9);
+      background: #000;
+      color: #fff;
+      padding: 12px 12px;
+      border-radius: 0;
+      outline: none;
+      font-size: 14px;
+    }
+    .gate-input::placeholder{ color: rgba(255,255,255,.45); }
+
+    .gate-btn{
+      border: 2px solid rgba(255,255,255,.9);
+      background: #fff;
+      color: #000;
+      padding: 12px 14px;
+      border-radius: 0;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .gate-btn:hover{ opacity: .9; }
+
+    .gate-error{
+      margin-top: 10px;
+      min-height: 18px;
+      color: rgba(255,255,255,.78);
+      font-size: 13px;
+      line-height: 1.3;
+    }
+  </style>
+</head>
+<body>
+  <div id="gateScreen" class="gate" role="dialog" aria-modal="true" aria-label="Access gate">
+    <div id="gateTicker" class="gate-ticker" aria-hidden="true"></div>
+    <div class="gate-scrim" aria-hidden="true"></div>
+    <div class="gate-inner">
+      <div class="gate-logo" aria-label="Rugiet">RUGIET</div>
+      <div class="gate-box">
+        <div class="gate-title">Enter password to continue</div>
+        <div class="gate-row">
+          <input id="gatePassword" class="gate-input" type="password" autocomplete="current-password" placeholder="Password" />
+          <button id="gateUnlock" class="gate-btn" type="button">Unlock</button>
+        </div>
+        <div id="gateError" class="gate-error" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <header class="globalbar">
+    <div class="title">Q1 2026 - ICE Backlog</div>
+    <div class="spacer"></div>
+    <button class="mode" id="themeToggle" type="button" aria-label="Toggle light/dark mode">
+      <span class="mode-dot" aria-hidden="true"></span>
+      <span id="themeLabel">Dark</span>
+    </button>
+  </header>
+
+  <div class="blob" aria-hidden="true"></div>
+
+  <div class="app">
+    <aside class="rail" aria-hidden="true"></aside>
+
+    <main class="main">
+      <nav class="topbar" aria-label="Focus navigation">
+        <button class="tab active" data-focus="All">All Focus Areas</button>
+        <button class="tab" data-focus="Growth Engine">Growth</button>
+        <button class="tab" data-focus="Retention &amp; LTV">Retention</button>
+        <button class="tab" data-focus="Expansion">Expansion</button>
+        <button class="tab" data-focus="Clinical">Clinical</button>
+        <button class="tab" data-focus="Platform">Platform</button>
+        <button class="tab" data-focus="Scoring Criteria">Scoring Criteria</button>
+
+        <div class="spacer"></div>
+        <span class="badge" id="rowCount">0 rows</span>
+        <span class="badge" id="savedState">Auto-saves locally</span>
+      </nav>
+
+      <section class="panel" role="region" aria-label="ICE table" id="tablePanel">
+        <div class="goals" id="goalsBox" style="display:none;"></div>
+        <div class="panel-head">
+          <input class="input" id="search" placeholder="Search key results or activities…" />
+          <select class="btn" id="scoreFormula" aria-label="Score formula">
+            <option value="ic_over_e" selected>(Impact × Confidence) / Effort</option>
+            <option value="i_plus_c_minus_e">Impact + Confidence − Effort</option>
+            <option value="ic_minus_e">(Impact × Confidence) − Effort</option>
+          </select>
+          <button class="btn" id="exportCsv">Export CSV</button>
+          <button class="btn" id="reset">Reset</button>
+        </div>
+
+        <div class="table-wrap" id="tableWrap">
+          <table id="iceTable">
+            <thead>
+              <tr>
+                <th data-sort="focus">Focus Area</th>
+                <th data-sort="kr">Key Result</th>
+                <th data-sort="activities">Activities</th>
+                <th data-sort="impact">Impact</th>
+                <th data-sort="confidence">Confidence</th>
+                <th data-sort="effort">Effort</th>
+                <th data-sort="score">Score</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" role="region" aria-label="Scoring criteria" id="criteriaPanel" style="display:none;">
+        <div class="criteria">
+          <h2>Scoring Criteria</h2>
+          <p>
+            Use 1–10 for each dimension. Higher <b>Impact</b> and <b>Confidence</b> are better. For <b>Effort</b>, lower means the work is easier / smaller lift.
+            The default score used on this page is <b>(Impact × Confidence) / Effort</b>, so high-impact, high-confidence, low-effort (easy) items rise to the top.
+            <br><br>
+            <b>Score range:</b> With 1–10 inputs, the best possible score is <b>100</b> (10×10÷1) and the worst possible score is <b>1</b> (1×1÷1) from an investment perspective.
+          </p>
+
+          <div class="criteria-grid">
+            <div class="criteria-card">
+              <h3>Impact</h3>
+              <ul>
+                <li>1–2: Under 1M+ in 12-Month LTV</li>
+                <li>3–4: 1M+ in 12-Month LTV</li>
+                <li>5–6: 2.5M+ in 12-Month LTV</li>
+                <li>7–8: 5M+ in 12-Month LTV</li>
+                <li>9–10: 10M+ in 12-Month LTV</li>
+              </ul>
+            </div>
+            <div class="criteria-card">
+              <h3>Confidence</h3>
+              <ul>
+                <li>1–2: No confidence</li>
+                <li>3–4: Low confidence</li>
+                <li>5–6: Medium confidence</li>
+                <li>7–8: Optimistic confidence</li>
+                <li>9–10: High confidence</li>
+              </ul>
+            </div>
+            <div class="criteria-card">
+              <h3>Effort</h3>
+              <ul>
+                <li>1–2: Very easy, very small lift</li>
+                <li>3–4: Easy, small lift</li>
+                <li>5–6: Medium</li>
+                <li>7–8: Hard, lots of work</li>
+                <li>9–10: Extremely hard, tons of work</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    "use strict";
+
+    // -------------------------
+    // Data
+    // -------------------------
+    const DEFAULT_ROWS = [
+      // Growth Engine
+      { focus: "Growth Engine", kr: "Design & develop multi-product intake increasing RPU by 5%", activities: "", impact: "8", confidence: "6", effort: "5" },
+      { focus: "Growth Engine", kr: "Increase paid social (Meta) CVR from 1.25% → ≥1.5%", activities: "", impact: "8", confidence: "7", effort: "6" },
+      { focus: "Growth Engine", kr: "Launch revamped ED category page & PDPs with +5% CVR", activities: "", impact: "8", confidence: "6", effort: "5" },
+      { focus: "Growth Engine", kr: "Execute 10+ intake / questionnaire flow tests (Ready)", activities: "", impact: "7", confidence: "6", effort: "6" },
+      { focus: "Growth Engine", kr: "Scale 2+ Meta campaigns by 30% under iCAC targets", activities: "", impact: "7", confidence: "6", effort: "6" },
+      { focus: "Growth Engine", kr: "Improve Meta creative testing efficiency (<35% testing budget)", activities: "", impact: "6", confidence: "6", effort: "7" },
+      { focus: "Growth Engine", kr: "Achieve top-10 rankings for 25+ priority sexual health keywords", activities: "", impact: "7", confidence: "5", effort: "3" },
+      { focus: "Growth Engine", kr: "Launch rebrand & new website with no conversion disruption", activities: "", impact: "7", confidence: "6", effort: "3" },
+
+      // Retention & LTV
+      { focus: "Retention & LTV", kr: "Increase first refill rate to 55%", activities: "", impact: "8", confidence: "6", effort: "5" },
+      { focus: "Retention & LTV", kr: "Increase multi-month plan adoption by 10%", activities: "", impact: "7", confidence: "6", effort: "6" },
+      { focus: "Retention & LTV", kr: "Drive ≥100 cross-sell / upsell orders per week", activities: "", impact: "7", confidence: "5", effort: "5" },
+      { focus: "Retention & LTV", kr: "Improve cancel flow save rate from 10% → 12%", activities: "", impact: "6", confidence: "6", effort: "7" },
+      { focus: "Retention & LTV", kr: "Achieve 350 reactivations per week via winback flows", activities: "", impact: "6", confidence: "6", effort: "6" },
+      { focus: "Retention & LTV", kr: "Increase lifecycle lift (high-intent + long-term nurture) by 25%", activities: "", impact: "7", confidence: "5", effort: "4" },
+      { focus: "Retention & LTV", kr: "Launch 5 lifecycle tests per month with ≥1 stat-sig winner", activities: "", impact: "6", confidence: "6", effort: "6" },
+      { focus: "Retention & LTV", kr: "Scale Refer-a-Friend to 5% of new customer volume", activities: "", impact: "6", confidence: "5", effort: "4" },
+
+      // Expansion
+      { focus: "Expansion", kr: "Execute pricing & plan tests across all ED SKUs", activities: "", impact: "7", confidence: "6", effort: "6" },
+      { focus: "Expansion", kr: "Execute 4+ intake / questionnaire flow tests (non-Ready ED)", activities: "", impact: "7", confidence: "6", effort: "6" },
+      { focus: "Expansion", kr: "Achieve ≥1,000 completed Testosterone lab tests with ≥65% conversion", activities: "", impact: "7", confidence: "5", effort: "3" },
+      { focus: "Expansion", kr: "Launch & scale TRT promos and lab conversion tests", activities: "", impact: "7", confidence: "5", effort: "4" },
+      { focus: "Expansion", kr: "Develop 20+ paid social TRT assets with NB CAC < $800", activities: "", impact: "6", confidence: "5", effort: "5" },
+      { focus: "Expansion", kr: "Launch Canadian site and offering", activities: "", impact: "7", confidence: "5", effort: "3" },
+      { focus: "Expansion", kr: "Launch phase 1 of GLP-1s: MVP", activities: "", impact: "7", confidence: "5", effort: "3" },
+      { focus: "Expansion", kr: "Launch phase 2 of GLP-1s: key player", activities: "", impact: "8", confidence: "4", effort: "3" },
+      { focus: "Expansion", kr: "Launch phase 3 of GLP-1s: category leader", activities: "", impact: "9", confidence: "3", effort: "2" },
+
+      // Clinical
+      { focus: "Clinical", kr: "Activate clinical partnerships in 15+ clinics (1,000+ new patient starts)", activities: "", impact: "7", confidence: "4", effort: "2" },
+      { focus: "Clinical", kr: "Enroll 20+ patients in Ready Clinical Trial", activities: "", impact: "6", confidence: "4", effort: "2" },
+
+      // Platform
+      { focus: "Platform", kr: "Improve delivery velocity by ≥30% (4.5 → ≤3.0 days)", activities: "", impact: "6", confidence: "6", effort: "4" },
+      { focus: "Platform", kr: "Achieve 99.9% uptime and resolve all P0 & P1 issues within 3 hours", activities: "", impact: "7", confidence: "6", effort: "3" },
+      { focus: "Platform", kr: "Complete Snowflake setup & launch self-serve dashboards", activities: "", impact: "6", confidence: "6", effort: "3" },
+      { focus: "Platform", kr: "Establish real-time channel-level tracking in Domo", activities: "", impact: "6", confidence: "5", effort: "3" },
+      { focus: "Platform", kr: "Launch predictive LTV to enable 2+ LTV-positive experiments", activities: "", impact: "7", confidence: "5", effort: "3" },
+      { focus: "Platform", kr: "Reduce shipping costs by >4% and add new pharmacy partner", activities: "", impact: "7", confidence: "6", effort: "4" },
+      { focus: "Platform", kr: "Achieve >90% HIPAA compliance", activities: "", impact: "8", confidence: "5", effort: "2" },
+      { focus: "Platform", kr: "Enable AI adoption with org-wide tooling & training", activities: "", impact: "6", confidence: "6", effort: "5" }
+    ];
+
+    // -------------------------
+    // State
+    // -------------------------
+    const STORAGE_KEY = "ice_backlog_rugiet_style_v1";
+    const URL_STATE_KEY = "s"; // shareable state in URL
+    const MAX_URL_STATE_LEN = 6500; // conservative safety (varies by browser)
+    let sortState = { key: "score", dir: "desc" }; // default: score desc
+    let activeFocus = "All";
+
+    // -------------------------
+    // DOM
+    // -------------------------
+    const tbody = document.querySelector("#iceTable tbody");
+    const search = document.getElementById("search");
+    const scoreFormula = document.getElementById("scoreFormula");
+    const rowCountEl = document.getElementById("rowCount");
+    const savedState = document.getElementById("savedState");
+    const tablePanel = document.getElementById("tablePanel");
+    const criteriaPanel = document.getElementById("criteriaPanel");
+    const goalsBox = document.getElementById("goalsBox");
+
+    // -------------------------
+    // Password Gate (simple client-side)
+    // -------------------------
+    const GATE_PASSWORD = "winning26";
+    // Gate behavior: ALWAYS require password on every page load/refresh.
+    // (No session/local storage "remember me" flag.)
+    const gateScreen = document.getElementById("gateScreen");
+    const gatePassword = document.getElementById("gatePassword");
+    const gateUnlock = document.getElementById("gateUnlock");
+    const gateError = document.getElementById("gateError");
+    const gateTicker = document.getElementById("gateTicker");
+
+    function buildGateTicker(){
+      if(!gateTicker) return;
+      gateTicker.innerHTML = "";
+
+      const WORD = "RUGIET";
+      const base = Array.from({length: 24}, () => WORD).join("\u00A0\u00A0\u00A0");
+      const doubled = base + "\u00A0\u00A0\u00A0" + base;
+
+      const rowsN = 9;
+      for(let i=0;i<rowsN;i++){
+        const row = document.createElement("div");
+        row.className = "ticker-row" + (i % 2 ? " reverse" : "");
+        row.style.top = (5 + i*11) + "%";
+        row.style.setProperty("--delay", (-i * 1.2) + "s");
+        row.style.setProperty("--dur", (18 + (i%3)*6) + "s");
+        row.textContent = doubled;
+        gateTicker.appendChild(row);
+      }
+
+      // Subtle parallax while locked
+      let raf = 0;
+      window.addEventListener("mousemove", (e) => {
+        if(!document.body.classList.contains("locked")) return;
+        if(raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const x = (e.clientX / window.innerWidth - 0.5) * 10;
+          const y = (e.clientY / window.innerHeight - 0.5) * 10;
+          gateTicker.style.transform = `rotate(-12deg) scale(1.12) translate(${x}px,${y}px)`;
+        });
+      }, {passive:true});
+    }
+
+    // Micro-glitch every 8 seconds (only while locked)
+    function startGateGlitch(){
+      window.setInterval(() => {
+        if(!document.body.classList.contains("locked")) return;
+        if(!gateScreen) return;
+        gateScreen.classList.add("glitch");
+        window.setTimeout(() => gateScreen.classList.remove("glitch"), 320);
+      }, 8000);
+    }
+
+    function lock(){
+      document.body.classList.add("locked");
+      if(gatePassword) gatePassword.value = "";
+      if(gateError) gateError.textContent = "";
+      window.setTimeout(() => gatePassword && gatePassword.focus(), 0);
+    }
+
+    function unlock(){
+      document.body.classList.remove("locked");
+    }
+
+    function tryUnlock(){
+      const v = String(gatePassword ? gatePassword.value : "").trim();
+      if(v === GATE_PASSWORD){
+        unlock();
+        renderTable();
+      } else {
+        if(gateError) gateError.textContent = "Incorrect password.";
+        if(gatePassword){
+          gatePassword.select();
+          gatePassword.focus();
+        }
+      }
+    }
+
+    if(gateUnlock) gateUnlock.addEventListener("click", tryUnlock);
+    if(gatePassword) gatePassword.addEventListener("keydown", (e) => {
+      if(e.key === "Enter"){ e.preventDefault(); tryUnlock(); }
+    });
+
+    buildGateTicker();
+    startGateGlitch();
+
+    // Always show the password gate on load (every refresh/new visit)
+    lock();
+
+    // -------------------------
+    // Theme (light / dark)
+    // -------------------------
+    const THEME_KEY = "ice_backlog_theme";
+    const themeToggle = document.getElementById("themeToggle");
+    const themeLabel = document.getElementById("themeLabel");
+
+    function applyTheme(theme){
+      const t = (theme === "dark") ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+      if(themeLabel) themeLabel.textContent = (t === "dark") ? "Light" : "Dark";
+      try { localStorage.setItem(THEME_KEY, t); } catch {}
+    }
+
+    function initTheme(){
+      let saved = "";
+      try { saved = localStorage.getItem(THEME_KEY) || ""; } catch {}
+      if(saved === "light" || saved === "dark"){ applyTheme(saved); return; }
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyTheme(prefersDark ? "dark" : "light");
+    }
+
+    if(themeToggle){
+      themeToggle.addEventListener("click", () => {
+        const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+    }
+
+    initTheme();
+
+    // -------------------------
+    // Top-level goals
+    // -------------------------
+    const GOALS_BY_FOCUS = {
+      "All": [
+        { text: "Become the category-defining sexual performance brand", hideFromTable: false },
+        { text: "Build a defensible, profitable growth engine", hideFromTable: false }
+      ],
+      "Growth Engine": [
+        { text: "Grow new customer volume by 25% QoQ (112K → 140K+)", hideFromTable: true },
+        { text: "Sustain $400K+/day in marketing spend with blended CAC < $290", hideFromTable: true }
+      ],
+      "Retention & LTV": [
+        { text: "Increase 3-month LTV by 10% ($345 → $380)", hideFromTable: true }
+      ],
+      "Expansion": [
+        { text: "Grow non-Ready products to ≥20% of new customer revenue", hideFromTable: true }
+      ],
+      "Clinical": [
+        { text: "Activate clinical partnerships in 15+ clinics (1,000+ new patient starts)", hideFromTable: false }
+      ]
+      // Platform: no top-level goals
+    };
+
+    // -------------------------
+    // Helpers
+    // -------------------------
+    function normalizeFocus(v){
+      const s = String(v ?? "").trim();
+      if(s === "New Product Lines" || s === "New Products" || s === "Products") return "Expansion";
+      if(s === "Geographic Expansion" || s === "Geo Expansion" || s === "Geo") return "Expansion";
+      if(s === "Clinical Expansion") return "Clinical";
+      if(s === "Platform & Scale") return "Platform";
+      return s;
+    }
+
+    function normalizeRow(r){
+      const out = {...r};
+      out.focus = normalizeFocus(out.focus);
+
+      // Migration: this KR was moved from Growth → Expansion.
+      if(String(out.kr ?? "").trim() === "Execute 4+ intake / questionnaire flow tests (non-Ready ED)" && out.focus === "Growth Engine"){
+        out.focus = "Expansion";
+      }
+
+      return out;
+    }
+
+    function rowKey(r){
+      return `${normalizeFocus(r.focus)}||${String(r.kr ?? "").trim()}`;
+    }
+
+    function defaultMap(){
+      const m = new Map();
+      for(const d of DEFAULT_ROWS.map(normalizeRow)){
+        m.set(rowKey(d), { impact: String(d.impact ?? ""), confidence: String(d.confidence ?? ""), effort: String(d.effort ?? "") });
+      }
+      return m;
+    }
+
+    const DEFAULT_SCORE_MAP = defaultMap();
+
+    function backfillScoresFromDefaults(r){
+      const k = rowKey(r);
+      const d = DEFAULT_SCORE_MAP.get(k);
+      if(!d) return r;
+      const out = {...r};
+      if(String(out.impact ?? "").trim() === "") out.impact = d.impact;
+      if(String(out.confidence ?? "").trim() === "") out.confidence = d.confidence;
+      if(String(out.effort ?? "").trim() === "") out.effort = d.effort;
+      return out;
+    }
+
+    function mergeWithDefaults(existing){
+      const ex = Array.isArray(existing) ? existing.map(normalizeRow).map(backfillScoresFromDefaults) : [];
+      const keys = new Set(ex.map(rowKey));
+
+      const merged = [...ex];
+      for(const d of DEFAULT_ROWS.map(normalizeRow)){
+        const k = rowKey(d);
+        if(!keys.has(k)){
+          merged.push(structuredClone(d));
+          keys.add(k);
+        }
+      }
+      return merged;
+    }
+
+    function goalKey(focus, text){
+      return `${normalizeFocus(focus)}||${String(text ?? "").trim()}`;
+    }
+
+    const HIDDEN_GOAL_KEYS = new Set(
+      Object.entries(GOALS_BY_FOCUS)
+        .flatMap(([focus, goals]) => (goals || [])
+          .filter(g => g && g.hideFromTable)
+          .map(g => goalKey(focus, g.text)))
+    );
+
+    function isHiddenGoalRow(r){
+      return HIDDEN_GOAL_KEYS.has(goalKey(r.focus, r.kr));
+    }
+
+    // -------------------------
+    // Shareable URL state (no backend): edits persist for anyone with the link
+    // -------------------------
+    // Minimal LZ-style compression helpers (adapted from lz-string algorithm patterns)
+    // NOTE: We keep this self-contained (no external deps) and URL-safe.
+    const _keyStrUriSafe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";
+
+    function _getBaseValue(alphabet, character){
+      const idx = alphabet.indexOf(character);
+      return idx;
+    }
+
+    function compressToEncodedURIComponent(input){
+      if(input == null) return "";
+      return _compress(input, 6, (a)=>_keyStrUriSafe.charAt(a));
+    }
+
+    function decompressFromEncodedURIComponent(input){
+      if(input == null) return "";
+      if(input === "") return null;
+      return _decompress(input.length, 32, (index)=>_getBaseValue(_keyStrUriSafe, input.charAt(index)));
+    }
+
+    function _compress(uncompressed, bitsPerChar, getCharFromInt){
+      if(uncompressed == null) return "";
+      let i, value;
+      const context_dictionary = {};
+      const context_dictionaryToCreate = {};
+      let context_c = "";
+      let context_wc = "";
+      let context_w = "";
+      let context_enlargeIn = 2;
+      let context_dictSize = 3;
+      let context_numBits = 2;
+      const context_data = [];
+      let context_data_val = 0;
+      let context_data_position = 0;
+
+      for (let ii = 0; ii < uncompressed.length; ii += 1) {
+        context_c = uncompressed.charAt(ii);
+        if (!Object.prototype.hasOwnProperty.call(context_dictionary, context_c)) {
+          context_dictionary[context_c] = context_dictSize++;
+          context_dictionaryToCreate[context_c] = true;
+        }
+
+        context_wc = context_w + context_c;
+        if (Object.prototype.hasOwnProperty.call(context_dictionary, context_wc)) {
+          context_w = context_wc;
+        } else {
+          if (Object.prototype.hasOwnProperty.call(context_dictionaryToCreate, context_w)) {
+            if (context_w.charCodeAt(0) < 256) {
+              for (i = 0; i < context_numBits; i++) {
+                context_data_val = (context_data_val << 1);
+                if (context_data_position === bitsPerChar - 1) {
+                  context_data_position = 0;
+                  context_data.push(getCharFromInt(context_data_val));
+                  context_data_val = 0;
+                } else {
+                  context_data_position++;
+                }
+              }
+              value = context_w.charCodeAt(0);
+              for (i = 0; i < 8; i++) {
+                context_data_val = (context_data_val << 1) | (value & 1);
+                if (context_data_position === bitsPerChar - 1) {
+                  context_data_position = 0;
+                  context_data.push(getCharFromInt(context_data_val));
+                  context_data_val = 0;
+                } else {
+                  context_data_position++;
+                }
+                value = value >> 1;
+              }
+            } else {
+              value = 1;
+              for (i = 0; i < context_numBits; i++) {
+                context_data_val = (context_data_val << 1) | value;
+                if (context_data_position === bitsPerChar - 1) {
+                  context_data_position = 0;
+                  context_data.push(getCharFromInt(context_data_val));
+                  context_data_val = 0;
+                } else {
+                  context_data_position++;
+                }
+                value = 0;
+              }
+              value = context_w.charCodeAt(0);
+              for (i = 0; i < 16; i++) {
+                context_data_val = (context_data_val << 1) | (value & 1);
+                if (context_data_position === bitsPerChar - 1) {
+                  context_data_position = 0;
+                  context_data.push(getCharFromInt(context_data_val));
+                  context_data_val = 0;
+                } else {
+                  context_data_position++;
+                }
+                value = value >> 1;
+              }
+            }
+            context_enlargeIn--;
+            if (context_enlargeIn === 0) {
+              context_enlargeIn = Math.pow(2, context_numBits);
+              context_numBits++;
+            }
+            delete context_dictionaryToCreate[context_w];
+          } else {
+            value = context_dictionary[context_w];
+            for (i = 0; i < context_numBits; i++) {
+              context_data_val = (context_data_val << 1) | (value & 1);
+              if (context_data_position === bitsPerChar - 1) {
+                context_data_position = 0;
+                context_data.push(getCharFromInt(context_data_val));
+                context_data_val = 0;
+              } else {
+                context_data_position++;
+              }
+              value = value >> 1;
+            }
+          }
+          context_enlargeIn--;
+          if (context_enlargeIn === 0) {
+            context_enlargeIn = Math.pow(2, context_numBits);
+            context_numBits++;
+          }
+          context_dictionary[context_wc] = context_dictSize++;
+          context_w = String(context_c);
+        }
+      }
+
+      if (context_w !== "") {
+        if (Object.prototype.hasOwnProperty.call(context_dictionaryToCreate, context_w)) {
+          if (context_w.charCodeAt(0) < 256) {
+            for (i = 0; i < context_numBits; i++) {
+              context_data_val = (context_data_val << 1);
+              if (context_data_position === bitsPerChar - 1) {
+                context_data_position = 0;
+                context_data.push(getCharFromInt(context_data_val));
+                context_data_val = 0;
+              } else {
+                context_data_position++;
+              }
+            }
+            value = context_w.charCodeAt(0);
+            for (i = 0; i < 8; i++) {
+              context_data_val = (context_data_val << 1) | (value & 1);
+              if (context_data_position === bitsPerChar - 1) {
+                context_data_position = 0;
+                context_data.push(getCharFromInt(context_data_val));
+                context_data_val = 0;
+              } else {
+                context_data_position++;
+              }
+              value = value >> 1;
+            }
+          } else {
+            value = 1;
+            for (i = 0; i < context_numBits; i++) {
+              context_data_val = (context_data_val << 1) | value;
+              if (context_data_position === bitsPerChar - 1) {
+                context_data_position = 0;
+                context_data.push(getCharFromInt(context_data_val));
+                context_data_val = 0;
+              } else {
+                context_data_position++;
+              }
+              value = 0;
+            }
+            value = context_w.charCodeAt(0);
+            for (i = 0; i < 16; i++) {
+              context_data_val = (context_data_val << 1) | (value & 1);
+              if (context_data_position === bitsPerChar - 1) {
+                context_data_position = 0;
+                context_data.push(getCharFromInt(context_data_val));
+                context_data_val = 0;
+              } else {
+                context_data_position++;
+              }
+              value = value >> 1;
+            }
+          }
+          context_enlargeIn--;
+          if (context_enlargeIn === 0) {
+            context_enlargeIn = Math.pow(2, context_numBits);
+            context_numBits++;
+          }
+          delete context_dictionaryToCreate[context_w];
+        } else {
+          value = context_dictionary[context_w];
+          for (i = 0; i < context_numBits; i++) {
+            context_data_val = (context_data_val << 1) | (value & 1);
+            if (context_data_position === bitsPerChar - 1) {
+              context_data_position = 0;
+              context_data.push(getCharFromInt(context_data_val));
+              context_data_val = 0;
+            } else {
+              context_data_position++;
+            }
+            value = value >> 1;
+          }
+        }
+        context_enlargeIn--;
+        if (context_enlargeIn === 0) {
+          context_enlargeIn = Math.pow(2, context_numBits);
+          context_numBits++;
+        }
+      }
+
+      value = 2;
+      for (i = 0; i < context_numBits; i++) {
+        context_data_val = (context_data_val << 1) | (value & 1);
+        if (context_data_position === bitsPerChar - 1) {
+          context_data_position = 0;
+          context_data.push(getCharFromInt(context_data_val));
+          context_data_val = 0;
+        } else {
+          context_data_position++;
+        }
+        value = value >> 1;
+      }
+
+      while (true) {
+        context_data_val = (context_data_val << 1);
+        if (context_data_position === bitsPerChar - 1) {
+          context_data.push(getCharFromInt(context_data_val));
+          break;
+        }
+        else context_data_position++;
+      }
+
+      return context_data.join("");
+    }
+
+    function _decompress(length, resetValue, getNextValue){
+      const dictionary = [];
+      let next;
+      let enlargeIn = 4;
+      let dictSize = 4;
+      let numBits = 3;
+      let entry = "";
+      const result = [];
+      let i;
+      let w;
+      let bits, resb, maxpower, power;
+      let c;
+
+      const data = { val: getNextValue(0), position: resetValue, index: 1 };
+
+      for (i = 0; i < 3; i += 1) {
+        dictionary[i] = i;
+      }
+
+      bits = 0;
+      maxpower = Math.pow(2, 2);
+      power = 1;
+      while (power !== maxpower) {
+        resb = data.val & data.position;
+        data.position >>= 1;
+        if (data.position === 0) {
+          data.position = resetValue;
+          data.val = getNextValue(data.index++);
+        }
+        bits |= (resb > 0 ? 1 : 0) * power;
+        power <<= 1;
+      }
+
+      switch (next = bits) {
+        case 0:
+          bits = 0;
+          maxpower = Math.pow(2, 8);
+          power = 1;
+          while (power !== maxpower) {
+            resb = data.val & data.position;
+            data.position >>= 1;
+            if (data.position === 0) {
+              data.position = resetValue;
+              data.val = getNextValue(data.index++);
+            }
+            bits |= (resb > 0 ? 1 : 0) * power;
+            power <<= 1;
+          }
+          c = String.fromCharCode(bits);
+          break;
+        case 1:
+          bits = 0;
+          maxpower = Math.pow(2, 16);
+          power = 1;
+          while (power !== maxpower) {
+            resb = data.val & data.position;
+            data.position >>= 1;
+            if (data.position === 0) {
+              data.position = resetValue;
+              data.val = getNextValue(data.index++);
+            }
+            bits |= (resb > 0 ? 1 : 0) * power;
+            power <<= 1;
+          }
+          c = String.fromCharCode(bits);
+          break;
+        case 2:
+          return "";
+      }
+      dictionary[3] = c;
+      w = c;
+      result.push(c);
+
+      while (true) {
+        if (data.index > length) {
+          return "";
+        }
+
+        bits = 0;
+        maxpower = Math.pow(2, numBits);
+        power = 1;
+        while (power !== maxpower) {
+          resb = data.val & data.position;
+          data.position >>= 1;
+          if (data.position === 0) {
+            data.position = resetValue;
+            data.val = getNextValue(data.index++);
+          }
+          bits |= (resb > 0 ? 1 : 0) * power;
+          power <<= 1;
+        }
+
+        switch (c = bits) {
+          case 0:
+            bits = 0;
+            maxpower = Math.pow(2, 8);
+            power = 1;
+            while (power !== maxpower) {
+              resb = data.val & data.position;
+              data.position >>= 1;
+              if (data.position === 0) {
+                data.position = resetValue;
+                data.val = getNextValue(data.index++);
+              }
+              bits |= (resb > 0 ? 1 : 0) * power;
+              power <<= 1;
+            }
+            dictionary[dictSize++] = String.fromCharCode(bits);
+            c = dictSize - 1;
+            enlargeIn--;
+            break;
+          case 1:
+            bits = 0;
+            maxpower = Math.pow(2, 16);
+            power = 1;
+            while (power !== maxpower) {
+              resb = data.val & data.position;
+              data.position >>= 1;
+              if (data.position === 0) {
+                data.position = resetValue;
+                data.val = getNextValue(data.index++);
+              }
+              bits |= (resb > 0 ? 1 : 0) * power;
+              power <<= 1;
+            }
+            dictionary[dictSize++] = String.fromCharCode(bits);
+            c = dictSize - 1;
+            enlargeIn--;
+            break;
+          case 2:
+            return result.join("");
+        }
+
+        if (enlargeIn === 0) {
+          enlargeIn = Math.pow(2, numBits);
+          numBits++;
+        }
+
+        if (dictionary[c]) {
+          entry = dictionary[c];
+        } else {
+          if (c === dictSize) {
+            entry = w + w.charAt(0);
+          } else {
+            return null;
+          }
+        }
+        result.push(entry);
+
+        dictionary[dictSize++] = w + entry.charAt(0);
+        enlargeIn--;
+
+        w = entry;
+
+        if (enlargeIn === 0) {
+          enlargeIn = Math.pow(2, numBits);
+          numBits++;
+        }
+      }
+    }
+
+    function getUrlState(){
+      try {
+        const u = new URL(window.location.href);
+        return u.searchParams.get(URL_STATE_KEY) || "";
+      } catch {
+        return "";
+      }
+    }
+
+    function setUrlState(rowsToShare){
+      try {
+        const u = new URL(window.location.href);
+        const payload = compressToEncodedURIComponent(JSON.stringify(rowsToShare));
+        if(!payload) return false;
+        // avoid breaking browsers with huge URLs
+        if(payload.length > MAX_URL_STATE_LEN) return false;
+        u.searchParams.set(URL_STATE_KEY, payload);
+        // Keep the URL stable (no history spam)
+        window.history.replaceState({}, "", u.toString());
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function tryLoadRowsFromUrl(){
+      const packed = getUrlState();
+      if(!packed) return null;
+      try {
+        const json = decompressFromEncodedURIComponent(packed);
+        if(!json) return null;
+        const parsed = JSON.parse(json);
+        if(!Array.isArray(parsed)) return null;
+        return mergeWithDefaults(parsed);
+      } catch {
+        return null;
+      }
+    }
+
+    function loadRows(){
+      // 1) If a share-link has state, that becomes the source of truth.
+      const fromUrl = tryLoadRowsFromUrl();
+      if(fromUrl) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fromUrl)); } catch {}
+        return fromUrl;
+      }
+
+      // 2) Otherwise, fall back to local storage (single-device persistence)
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return structuredClone(DEFAULT_ROWS).map(normalizeRow);
+        const parsed = JSON.parse(raw);
+        if(!Array.isArray(parsed)) return structuredClone(DEFAULT_ROWS).map(normalizeRow);
+        return mergeWithDefaults(parsed);
+      } catch {
+        return structuredClone(DEFAULT_ROWS).map(normalizeRow);
+      }
+    }
+
+    let rows = loadRows();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rows)); } catch {}
+
+    function saveRows(){
+      rows = rows.map(normalizeRow);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rows)); } catch {}
+
+      // Update share-link URL automatically (so anyone with the link sees the same data)
+      const urlOk = setUrlState(rows);
+
+      const t = new Date();
+      const time = t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      savedState.textContent = urlOk
+        ? `Saved ${time} • Share link updated`
+        : `Saved ${time} • Link too long (saved locally)`;
+    }
+
+    function num(v){
+      const n = Number(String(v ?? "").trim());
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function round2(n){
+      return Math.round((n + Number.EPSILON) * 100) / 100;
+    }
+
+    function iceLevel(key, value){
+      const v = num(value);
+      if(!v) return "ice-empty";
+
+      // Impact/Confidence: higher is better
+      if(key === "impact" || key === "confidence"){
+        if(v >= 7) return "ice-high";
+        if(v >= 5) return "ice-mid";
+        return "ice-low";
+      }
+
+      // Effort: lower is better (1 best, 10 worst)
+      if(key === "effort"){
+        if(v <= 4) return "ice-high"; // very easy + easy
+        if(v <= 6) return "ice-mid";  // medium
+        return "ice-low";             // hard + extremely hard
+      }
+
+      // Fallback
+      if(v >= 7) return "ice-high";
+      if(v >= 5) return "ice-mid";
+      return "ice-low";
+    }
+
+    function applyIceClass(inputEl, key, value){
+      inputEl.classList.remove("ice-high","ice-mid","ice-low","ice-empty");
+      inputEl.classList.add(iceLevel(key, value));
+    }
+
+    function computeScore(r){
+      const I = num(r.impact), C = num(r.confidence), E = num(r.effort);
+      if(!I || !C || !E) return "";
+      const mode = scoreFormula.value;
+      if(mode === "ic_over_e") return round2((I*C)/E);
+      if(mode === "i_plus_c_minus_e") return round2(I + C - E);
+      if(mode === "ic_minus_e") return round2((I*C) - E);
+      return "";
+    }
+
+    function compareForSort(a, b){
+      const {key, dir} = sortState;
+
+      if(key === "score"){
+        const av = Number(a.score) || 0;
+        const bv = Number(b.score) || 0;
+        return bv - av;
+      }
+
+      const mul = dir === "asc" ? 1 : -1;
+
+      if(key === "impact" || key === "confidence" || key === "effort"){
+        const av = num(a[key]);
+        const bv = num(b[key]);
+        if(av === bv) return 0;
+        return (av - bv) * mul;
+      }
+
+      const av = String(a[key] ?? "");
+      const bv = String(b[key] ?? "");
+      return av.localeCompare(bv) * mul;
+    }
+
+    function getVisibleRows(){
+      const q = (search.value || "").toLowerCase().trim();
+      let list = rows
+        .map((r, idx) => ({...r, _idx: idx, score: computeScore(r)}))
+        .filter(r => !isHiddenGoalRow(r));
+
+      if(activeFocus !== "All") list = list.filter(r => r.focus === activeFocus);
+      if(q) list = list.filter(r => (`${r.focus} ${r.kr} ${r.activities}`).toLowerCase().includes(q));
+
+      list.sort(compareForSort);
+      return list;
+    }
+
+    function scoreBucket(score, scores){
+      const n = Number(score);
+      if(!Number.isFinite(n) || n <= 0) return "";
+
+      const sorted = [...scores]
+        .map(Number)
+        .filter(v => Number.isFinite(v) && v > 0)
+        .sort((a,b)=>a-b);
+
+      if(sorted.length < 2) return "";
+
+      const uniq = Array.from(new Set(sorted));
+      if(uniq.length === 1) return "";
+      if(uniq.length === 2){
+        const [min,max] = uniq;
+        if(n === max) return "high";
+        if(n === min) return "low";
+        return "medium";
+      }
+
+      let lt = 0;
+      let eq = 0;
+      for(const v of sorted){
+        if(v < n) lt++;
+        else if(v === n) eq++;
+        else break;
+      }
+
+      if(eq === 0){
+        let ins = 0;
+        while(ins < sorted.length && sorted[ins] < n) ins++;
+        lt = ins;
+        eq = 1;
+      }
+
+      const midRank = lt + (eq - 1) / 2;
+      const denom = Math.max(1, sorted.length - 1);
+      const p = midRank / denom;
+
+      if(p >= 0.67) return "high";
+      if(p >= 0.33) return "medium";
+      return "low";
+    }
+
+    function escapeHtml(str){
+      return String(str ?? "")
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    function refreshScoreBadges(){
+      const list = getVisibleRows();
+      const scoreValues = list
+        .map(r => Number(r.score))
+        .filter(v => Number.isFinite(v) && v > 0);
+
+      tbody.querySelectorAll('span.score').forEach(pill => {
+        const idx = Number(pill.dataset.idx);
+        const v = computeScore(rows[idx]);
+        pill.textContent = v || "—";
+        pill.classList.remove('high','medium','low');
+        const bucket = scoreBucket(v, scoreValues);
+        if(bucket) pill.classList.add(bucket);
+      });
+    }
+
+    function makeNumInput(r, key, onScoreUpdate){
+      const input = document.createElement("input");
+      input.type = "number";
+      input.inputMode = "decimal";
+      input.className = "cell-num";
+      input.value = r[key] || "";
+      applyIceClass(input, key, input.value);
+
+      input.addEventListener("input", () => {
+        rows[r._idx][key] = input.value;
+        applyIceClass(input, key, input.value);
+        saveRows();
+        onScoreUpdate();
+      });
+
+      input.addEventListener("blur", () => {
+        if(sortState.key === "score") renderTable();
+      });
+
+      return input;
+    }
+
+    // -------------------------
+    // Render
+    // -------------------------
+    function renderTable(){
+      if(activeFocus === "Scoring Criteria"){
+        tablePanel.style.display = "none";
+        criteriaPanel.style.display = "block";
+        rowCountEl.textContent = "Scoring criteria";
+        return;
+      }
+
+      criteriaPanel.style.display = "none";
+      tablePanel.style.display = "block";
+
+      // Show top-level goals
+      if(goalsBox){
+        const goals = GOALS_BY_FOCUS[activeFocus] || null;
+        if(goals && goals.length){
+          goalsBox.style.display = "block";
+          goalsBox.innerHTML = `
+            <h3>Top-level goals</h3>
+            <ul>${goals.map(g => `<li>${escapeHtml(g.text)}</li>`).join("")}</ul>
+          `;
+        } else {
+          goalsBox.style.display = "none";
+          goalsBox.innerHTML = "";
+        }
+      }
+
+      const list = getVisibleRows();
+      const scoreValues = list.map(r => Number(r.score)).filter(v => Number.isFinite(v) && v > 0);
+      rowCountEl.textContent = `${list.length} row${list.length === 1 ? "" : "s"}`;
+      tbody.innerHTML = "";
+
+      for(const r of list){
+        const tr = document.createElement("tr");
+
+        const tdFocus = document.createElement("td");
+        tdFocus.className = "focus";
+        tdFocus.textContent = r.focus;
+
+        const tdKr = document.createElement("td");
+        tdKr.textContent = r.kr;
+
+        const tdAct = document.createElement("td");
+        const act = document.createElement("textarea");
+        act.className = "cell-text";
+        act.rows = 2;
+        act.style.resize = "vertical";
+        act.value = r.activities || "";
+        act.addEventListener("input", () => {
+          rows[r._idx].activities = act.value;
+          saveRows();
+        });
+        tdAct.appendChild(act);
+
+        const tdI = document.createElement("td");
+        const tdC = document.createElement("td");
+        const tdE = document.createElement("td");
+
+        const tdS = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = "score";
+        pill.dataset.idx = String(r._idx);
+        const scoreVal = computeScore(r);
+        pill.textContent = scoreVal || "—";
+        pill.classList.remove('high','medium','low');
+        const bucket0 = scoreBucket(scoreVal, scoreValues);
+        if(bucket0) pill.classList.add(bucket0);
+        tdS.appendChild(pill);
+
+        const updatePill = () => refreshScoreBadges();
+
+        tdI.appendChild(makeNumInput(r, "impact", updatePill));
+        tdC.appendChild(makeNumInput(r, "confidence", updatePill));
+        tdE.appendChild(makeNumInput(r, "effort", updatePill));
+
+        tr.appendChild(tdFocus);
+        tr.appendChild(tdKr);
+        tr.appendChild(tdAct);
+        tr.appendChild(tdI);
+        tr.appendChild(tdC);
+        tr.appendChild(tdE);
+        tr.appendChild(tdS);
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    // -------------------------
+    // Controls
+    // -------------------------
+    document.querySelectorAll("thead th").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        if(!key) return;
+
+        if(key === "score"){
+          sortState = { key: "score", dir: "desc" };
+        } else {
+          const nextDir = (sortState.key === key && sortState.dir === "desc") ? "asc" : "desc";
+          sortState = { key, dir: nextDir };
+        }
+        renderTable();
+      });
+    });
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeFocus = btn.dataset.focus || "All";
+        document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
+        renderTable();
+      });
+    });
+
+    search.addEventListener("input", () => renderTable());
+    scoreFormula.addEventListener("change", () => renderTable());
+
+    document.getElementById("reset").addEventListener("click", () => {
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      rows = structuredClone(DEFAULT_ROWS).map(normalizeRow);
+      sortState = { key: "score", dir: "desc" };
+      activeFocus = "All";
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.focus === "All"));
+      savedState.textContent = "Auto-saves locally";
+      renderTable();
+    });
+
+    document.getElementById("exportCsv").addEventListener("click", () => {
+      const header = ["Focus Area","Key Result","Activities","Impact","Confidence","Effort","Score"];
+      const list = getVisibleRows();
+      const lines = [header];
+      for(const r of list){
+        lines.push([
+          r.focus,
+          r.kr,
+          r.activities || "",
+          r.impact || "",
+          r.confidence || "",
+          r.effort || "",
+          r.score || ""
+        ]);
+      }
+      const csv = lines
+        .map(row => row.map(v => `"${String(v).replaceAll('"','""')}"`).join(","))
+        .join("\n");
+
+      const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ice_backlog.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // -------------------------
+    // Minimal in-browser tests
+    // -------------------------
+    function assert(name, condition){
+      if(!condition) throw new Error(`Test failed: ${name}`);
+      console.log(`✓ ${name}`);
+    }
+
+    (function runTests(){
+      // URL-share tests (roundtrip)
+      const demo = [{focus:"Growth Engine", kr:"X", activities:"hello", impact:"9", confidence:"9", effort:"3"}];
+      const packed = compressToEncodedURIComponent(JSON.stringify(demo));
+      const unpacked = JSON.parse(decompressFromEncodedURIComponent(packed));
+      assert("url compression roundtrip", Array.isArray(unpacked) && unpacked[0].activities === "hello");
+
+      // setUrlState/getUrlState smoke test (doesn't navigate)
+      const ok = setUrlState(demo);
+      assert("setUrlState returns boolean", typeof ok === "boolean");
+
+      // tryLoadRowsFromUrl should parse when available
+      const maybe = tryLoadRowsFromUrl();
+      assert("tryLoadRowsFromUrl returns array or null", (maybe === null) || Array.isArray(maybe));
+
+      // Smoke render call
+      renderTable();
+      assert("rendered rows exist", document.querySelectorAll("#iceTable tbody tr").length >= 1);
+    })();
+
+    // -------------------------
+    // Boot
+    // -------------------------
+    renderTable();
+  </script>
+</body>
+</html>
